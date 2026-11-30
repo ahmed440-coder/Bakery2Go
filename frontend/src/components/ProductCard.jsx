@@ -1,0 +1,103 @@
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  CakeSlice,
+  CircleCheck,
+  CircleX,
+  Croissant,
+  Recycle,
+  Wheat,
+} from 'lucide-react';
+import {
+  CATEGORY_IMAGES,
+  CATEGORY_LABELS,
+  formatPrice,
+} from '../lib/constants';
+import { EASE } from '../lib/motion';
+
+const CATEGORY_ICONS = {
+  pain: Wheat,
+  viennoiserie: Croissant,
+  patisserie: CakeSlice,
+  surplus: Recycle,
+};
+
+export default function ProductCard({ product }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const Icon = CATEGORY_ICONS[product.category] || Wheat;
+  const categoryLabel = CATEGORY_LABELS[product.category] || product.category;
+  const image =
+    product.image || CATEGORY_IMAGES[product.category] || CATEGORY_IMAGES.pain;
+
+  return (
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.4, ease: EASE }}
+      whileHover={{ y: -6 }}
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-shadow duration-300 hover:shadow-[0_28px_55px_-32px_rgba(120,53,15,0.55)]"
+    >
+      <div className="relative aspect-[4/3] overflow-hidden bg-parchment">
+        {imageFailed ? (
+          <div className="grid h-full w-full place-items-center bg-gradient-to-br from-parchment via-cream to-crust-soft">
+            <Icon className="h-12 w-12 text-crust/50" strokeWidth={1.4} />
+          </div>
+        ) : (
+          <img
+            src={image}
+            alt={product.name}
+            onError={() => setImageFailed(true)}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-espresso/45 via-espresso/5 to-transparent" />
+
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/50 bg-white/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-crust-dark shadow-sm backdrop-blur">
+          <Icon className="h-3 w-3" />
+          {categoryLabel}
+        </span>
+
+        <span
+          className={`absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm backdrop-blur ${
+            product.isAvailable
+              ? 'bg-sage-soft/95 text-sage'
+              : 'bg-white/90 text-stone-500'
+          }`}
+        >
+          {product.isAvailable ? (
+            <CircleCheck className="h-3.5 w-3.5" />
+          ) : (
+            <CircleX className="h-3.5 w-3.5" />
+          )}
+          {product.isAvailable ? 'Disponible' : 'Épuisé'}
+        </span>
+      </div>
+
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="font-display text-xl font-semibold leading-snug text-espresso">
+          {product.name}
+        </h3>
+        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-stone-500">
+          {product.description || 'Une recette de saison préparée à la main.'}
+        </p>
+
+        <div className="mt-auto flex items-end justify-between gap-3 pt-5">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-400">
+              Prix
+            </p>
+            <span className="font-display text-xl font-semibold text-crust-dark">
+              {formatPrice(product.price)}
+            </span>
+          </div>
+          <span className="text-xs font-medium text-stone-500">
+            Précommande du matin
+          </span>
+        </div>
+      </div>
+    </motion.article>
+  );
+}

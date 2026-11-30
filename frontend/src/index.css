@@ -1,1 +1,69 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: "Playfair Display", ui-serif, Georgia, Cambria,
+    "Times New Roman", serif;
+
+  --color-cream: #faf6f0;
+  --color-parchment: #f3ebdf;
+  --color-espresso: #1c1917;
+  --color-crust: #b45309;
+  --color-crust-dark: #92400e;
+  --color-crust-soft: #f6e6d2;
+  --color-sage: #4b7b5f;
+  --color-sage-soft: #e7f0e9;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-cream);
+  background-image:
+    radial-gradient(circle at 12% -5%, rgba(180, 83, 9, 0.06), transparent 42%),
+    radial-gradient(circle at 92% 4%, rgba(75, 123, 95, 0.05), transparent 38%);
+  background-attachment: fixed;
+  color: var(--color-espresso);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: #f0d3ae;
+  color: #1c1917;
+}
+
+* {
+  scrollbar-color: #d8c7b0 transparent;
+  scrollbar-width: thin;
+}
+
+img {
+  background-color: #f3ebdf;
+}
+
+.leaflet-container {
+  z-index: 0;
+  background-color: #e7e1d6;
+  font-family: var(--font-sans);
+}
+
+.leaflet-container a {
+  color: var(--color-crust-dark);
+}
+
+.leaflet-control-attribution {
+  background: rgba(250, 246, 240, 0.85);
+  color: #78716c;
+  font-size: 10px;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  color: var(--color-espresso);
+  border-color: #e7e5e4;
+}
