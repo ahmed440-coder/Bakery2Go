@@ -13,14 +13,15 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const notice = location.state?.message;
+  const from = location.state?.from || '/';
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (user) navigate('/', { replace: true });
-  }, [user, navigate]);
+    if (user) navigate(from, { replace: true });
+  }, [user, navigate, from]);
 
   const handleChange = (field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));

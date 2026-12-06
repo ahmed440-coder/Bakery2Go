@@ -91,7 +91,7 @@ export default function Footer() {
             </li>
             <li className="flex items-start gap-2.5">
               <Wheat className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-              <span>Commandes à passer avant 20h</span>
+              <span>Commandes à passer entre 07 h 00 et minuit</span>
             </li>
             <li className="flex items-start gap-2.5">
               <Mail className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />

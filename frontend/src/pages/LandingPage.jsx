@@ -50,7 +50,7 @@ const PILLARS = [
   {
     icon: Clock,
     title: 'Précommande sans attente',
-    text: 'Commandez avant 20h, recevez sans faire la queue.',
+    text: 'Commandez entre 07 h 00 et minuit, recevez sans faire la queue.',
   },
   {
     icon: Sparkles,
@@ -68,7 +68,7 @@ const STEPS = [
   {
     icon: ShoppingBag,
     title: 'Précommandez la veille',
-    text: 'Choisissez vos pains, viennoiseries et paniers anti-gaspi avant 20h.',
+    text: 'Choisissez vos pains, viennoiseries et paniers anti-gaspi entre 07 h 00 et minuit.',
   },
   {
     icon: Truck,
@@ -115,6 +115,8 @@ const HERO_IMAGES = {
 
 export default function LandingPage() {
   const { user, logout } = useAuth();
+  const isStaff = user && ['boulanger', 'admin'].includes(user.role);
+  const staffHome = user?.role === 'admin' ? '/admin' : '/production';
 
   return (
     <div className="overflow-hidden">
@@ -156,15 +158,29 @@ export default function LandingPage() {
               variants={fadeUp}
               className="mt-8 flex flex-wrap items-center gap-3"
             >
-              <MotionLink
-                to="/catalog"
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-                className="group inline-flex items-center gap-2 rounded-full bg-crust px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-amber-900/20 transition-colors hover:bg-crust-dark"
-              >
-                Commander maintenant
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </MotionLink>
+              {isStaff ? (
+                <MotionLink
+                  to={staffHome}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="group inline-flex items-center gap-2 rounded-full bg-crust px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-amber-900/20 transition-colors hover:bg-crust-dark"
+                >
+                  {user.role === 'admin'
+                    ? 'Tableau de bord'
+                    : 'Feuille de production'}
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </MotionLink>
+              ) : (
+                <MotionLink
+                  to="/catalog"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="group inline-flex items-center gap-2 rounded-full bg-crust px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-amber-900/20 transition-colors hover:bg-crust-dark"
+                >
+                  Commander maintenant
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </MotionLink>
+              )}
 
               {user ? (
                 <motion.button
@@ -502,7 +518,7 @@ export default function LandingPage() {
                 whileTap={{ scale: 0.98 }}
                 className="group mt-8 inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-3.5 text-sm font-semibold text-espresso transition-colors hover:bg-amber-300"
               >
-                Découvrir les paniers
+                {isStaff ? 'Consulter le catalogue' : 'Découvrir les paniers'}
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </MotionLink>
             </div>

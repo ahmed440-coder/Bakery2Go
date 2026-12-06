@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogOut, Menu, Wheat, X } from 'lucide-react';
+import {
+  LogOut,
+  Menu,
+  ShoppingBag,
+  Wheat,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { ROLE_LABELS } from '../lib/constants';
 import { EASE, spring } from '../lib/motion';
 
@@ -45,6 +52,7 @@ function NavItem({ to, label, active, onClick, mobile = false }) {
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { totalItems } = useCart();
   const navigate = useNavigate();
   const { pathname, hash } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,6 +69,14 @@ export default function Navbar() {
   const homeActive = pathname === '/' && hash !== '#comment-ca-marche';
   const catalogActive = pathname === '/catalog';
   const howActive = pathname === '/' && hash === '#comment-ca-marche';
+  const cartActive = pathname === '/cart';
+  const subscriptionsActive = pathname === '/subscriptions';
+  const productionActive = pathname === '/production';
+  const adminActive = pathname === '/admin';
+  const isClient = user?.role === 'client';
+  const isBaker = user?.role === 'boulanger';
+  const isAdmin = user?.role === 'admin';
+  const isStaff = isBaker || isAdmin;
 
   return (
     <header className="sticky top-0 z-50 border-b border-stone-200/80 bg-cream/85 backdrop-blur-md">
@@ -77,6 +93,27 @@ export default function Navbar() {
         <nav className="hidden items-center gap-8 md:flex">
           <NavItem to="/" label="Accueil" active={homeActive} />
           <NavItem to="/catalog" label="Catalogue" active={catalogActive} />
+          {isClient && (
+            <NavItem
+              to="/subscriptions"
+              label="Abonnements"
+              active={subscriptionsActive}
+            />
+          )}
+          {isBaker && (
+            <NavItem
+              to="/production"
+              label="Production"
+              active={productionActive}
+            />
+          )}
+          {isAdmin && (
+            <NavItem
+              to="/admin"
+              label="Administration"
+              active={adminActive}
+            />
+          )}
           <NavItem
             to="/#comment-ca-marche"
             label="Comment ça marche"
@@ -85,6 +122,24 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
+          {!isStaff && (
+            <Link
+              to="/cart"
+              aria-label={`Panier, ${totalItems} article(s)`}
+              className={`relative grid h-10 w-10 place-items-center rounded-full border transition ${
+                cartActive
+                  ? 'border-crust bg-crust-soft text-crust-dark'
+                  : 'border-stone-300 text-stone-700 hover:border-crust hover:text-crust-dark'
+              }`}
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {totalItems > 0 && (
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-crust px-1 text-[10px] font-bold text-white">
+                  {totalItems}
+                </span>
+              )}
+            </Link>
+          )}
           {user ? (
             <>
               <div className="flex items-center gap-2.5">
@@ -167,6 +222,42 @@ export default function Navbar() {
                   onClick={closeMenu}
                   mobile
                 />
+                {!isStaff && (
+                  <NavItem
+                    to="/cart"
+                    label={`Panier${totalItems > 0 ? ` (${totalItems})` : ''}`}
+                    active={cartActive}
+                    onClick={closeMenu}
+                    mobile
+                  />
+                )}
+                {isClient && (
+                  <NavItem
+                    to="/subscriptions"
+                    label="Mes abonnements"
+                    active={subscriptionsActive}
+                    onClick={closeMenu}
+                    mobile
+                  />
+                )}
+                {isBaker && (
+                  <NavItem
+                    to="/production"
+                    label="Feuille de production"
+                    active={productionActive}
+                    onClick={closeMenu}
+                    mobile
+                  />
+                )}
+                {isAdmin && (
+                  <NavItem
+                    to="/admin"
+                    label="Administration"
+                    active={adminActive}
+                    onClick={closeMenu}
+                    mobile
+                  />
+                )}
                 <NavItem
                   to="/#comment-ca-marche"
                   label="Comment ça marche"

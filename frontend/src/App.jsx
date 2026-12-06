@@ -7,10 +7,17 @@ import {
   useLocation,
 } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
+import { ClockProvider } from './context/ClockContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import ProtectedRoute from './components/ProtectedRoute';
 import LandingPage from './pages/LandingPage';
 import CatalogPage from './pages/CatalogPage';
+import CartPage from './pages/CartPage';
+import SubscriptionsPage from './pages/SubscriptionsPage';
+import ProductionPage from './pages/ProductionPage';
+import AdminDashboard from './pages/AdminDashboard';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -41,6 +48,38 @@ function AppLayout() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
+          <Route
+            path="/cart"
+            element={
+              <ProtectedRoute roles={['client']} allowGuest>
+                <CartPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/subscriptions"
+            element={
+              <ProtectedRoute roles={['client']}>
+                <SubscriptionsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/production"
+            element={
+              <ProtectedRoute roles={['boulanger']}>
+                <ProductionPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute roles={['admin']}>
+                <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -56,10 +95,14 @@ function AppLayout() {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <ScrollManager />
-        <AppLayout />
-      </BrowserRouter>
+      <ClockProvider>
+        <CartProvider>
+          <BrowserRouter>
+            <ScrollManager />
+            <AppLayout />
+          </BrowserRouter>
+        </CartProvider>
+      </ClockProvider>
     </AuthProvider>
   );
 }

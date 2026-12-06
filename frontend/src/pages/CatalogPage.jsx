@@ -43,8 +43,9 @@ export default function CatalogPage() {
         >
           <Clock className="h-4 w-4 text-crust" />
           <span>
-            Commandez avant{' '}
-            <strong className="font-semibold text-espresso">20h</strong>
+            Commandez entre{' '}
+            <strong className="font-semibold text-espresso">07 h 00</strong> et
+            minuit
           </span>
         </motion.div>
       </motion.div>

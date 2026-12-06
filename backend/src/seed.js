@@ -29,6 +29,12 @@ const seedData = async () => {
       { upsert: true }
     );
 
+    await User.findOneAndUpdate(
+      { email: 'client@bakery2go.tn' },
+      { name: 'Client Démo', email: 'client@bakery2go.tn', password: hashedPassword, role: 'client', postalCode: '5000' },
+      { upsert: true }
+    );
+
     await PostalZone.insertMany([
       { code: '5000', city: 'Monastir Centre', deliveryFee: 2.0, isActive: true },
       { code: '5060', city: 'Monastir Facultés / Skanes', deliveryFee: 2.5, isActive: true },
