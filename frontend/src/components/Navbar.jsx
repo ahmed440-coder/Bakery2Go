@@ -77,7 +77,6 @@ export default function Navbar() {
   const isClient = user?.role === 'client';
   const isBaker = user?.role === 'boulanger';
   const isAdmin = user?.role === 'admin';
-  const isStaff = isBaker || isAdmin;
 
   return (
     <header className="sticky top-0 z-50 border-b border-stone-200/80 bg-cream/85 backdrop-blur-md">
@@ -144,7 +143,7 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          {!isStaff && (
+          {isClient && (
             <Link
               to="/cart"
               aria-label={`Panier, ${totalItems} article(s)`}
@@ -244,7 +243,7 @@ export default function Navbar() {
                   onClick={closeMenu}
                   mobile
                 />
-                {!isStaff && (
+                {isClient && (
                   <NavItem
                     to="/cart"
                     label={`Panier${totalItems > 0 ? ` (${totalItems})` : ''}`}

@@ -5,15 +5,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext(null);
 const STORAGE_KEY = 'bakery2go_cart';
 
-const readCart = () => {
+const storageKeyFor = (userId) => `${STORAGE_KEY}:${userId}`;
+
+const readCart = (userId) => {
+  if (!userId) return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKeyFor(userId));
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -22,13 +27,45 @@ const readCart = () => {
 };
 
 export const CartProvider = ({ children }) => {
-  const [items, setItems] = useState(readCart);
+  const { user, loading } = useAuth();
+  const [items, setItems] = useState([]);
+  const previousOwnerRef = useRef(null);
 
+  const activeOwnerId =
+    !loading && user?.role === 'client'
+      ? String(user._id || user.id || '') || null
+      : null;
+
+  // Ajustement d'état pendant le rendu (pattern React recommandé) :
+  // quand l'utilisateur change, on recharge le panier de ce compte ou on vide.
+  const [trackedOwnerId, setTrackedOwnerId] = useState(activeOwnerId);
+  if (trackedOwnerId !== activeOwnerId) {
+    setTrackedOwnerId(activeOwnerId);
+    setItems(activeOwnerId ? readCart(activeOwnerId) : []);
+  }
+
+  // Nettoyage du stockage : supprime l'ancien panier global et le panier du
+  // compte précédent (déconnexion / changement de compte).
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    const previousOwnerId = previousOwnerRef.current;
+    previousOwnerRef.current = activeOwnerId;
+    localStorage.removeItem(STORAGE_KEY);
+    if (previousOwnerId && previousOwnerId !== activeOwnerId) {
+      localStorage.removeItem(storageKeyFor(previousOwnerId));
+    }
+    if (!activeOwnerId && previousOwnerId) {
+      localStorage.removeItem(storageKeyFor(previousOwnerId));
+    }
+  }, [activeOwnerId]);
+
+  // Persistance du panier du client connecté.
+  useEffect(() => {
+    if (!activeOwnerId) return;
+    localStorage.setItem(storageKeyFor(activeOwnerId), JSON.stringify(items));
+  }, [items, activeOwnerId]);
 
   const addItem = useCallback((product, quantity = 1) => {
+    if (user?.role !== 'client') return;
     const productId = String(product._id || product.productId);
     if (!productId || product.isAvailable === false) return;
 
@@ -55,7 +92,7 @@ export const CartProvider = ({ children }) => {
         },
       ];
     });
-  }, []);
+  }, [user]);
 
   const setQuantity = useCallback((productId, quantity) => {
     const next = Math.min(99, Math.max(0, Number(quantity) || 0));

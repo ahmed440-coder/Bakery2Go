@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   CakeSlice,
@@ -31,9 +32,10 @@ const CATEGORY_ICONS = {
 export default function ProductCard({ product }) {
   const [imageFailed, setImageFailed] = useState(false);
   const { user } = useAuth();
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
   const { now } = useClock();
-  const canBuy = !user || user.role === 'client';
+  const isClient = user?.role === 'client';
+  const isGuest = !user;
   const Icon = CATEGORY_ICONS[product.category] || Wheat;
   const categoryLabel = CATEGORY_LABELS[product.category] || product.category;
   const image =
@@ -43,12 +45,19 @@ export default function ProductCard({ product }) {
   const stock = Number(product.stock) || 0;
   const expressOpen = isExpressWindowOpen(now);
   const surplusOrderable = !isSurplus || (expressOpen && stock > 0);
-  const canAdd = canBuy && product.isAvailable && surplusOrderable;
+  const cartQuantity =
+    items.find((item) => item.productId === String(product._id))?.quantity || 0;
+  const availableStock = isSurplus ? Math.max(0, stock - cartQuantity) : stock;
+  const canAdd =
+    isClient &&
+    product.isAvailable &&
+    surplusOrderable &&
+    (!isSurplus || availableStock > 0);
 
   const availabilityLabel = isSurplus
     ? expressOpen
-      ? stock > 0
-        ? `${stock} dispo`
+      ? availableStock > 0
+        ? `${availableStock} dispo`
         : 'Épuisé'
       : 'Express fermé'
     : product.isAvailable
@@ -56,13 +65,13 @@ export default function ProductCard({ product }) {
       : 'Épuisé';
 
   const availabilityOk = isSurplus
-    ? expressOpen && stock > 0
+    ? expressOpen && availableStock > 0
     : product.isAvailable;
 
   const buttonLabel = isSurplus
     ? !expressOpen
       ? 'Express fermé'
-      : stock > 0
+      : availableStock > 0
         ? 'Ajouter'
         : 'Épuisé'
     : product.isAvailable
@@ -127,13 +136,13 @@ export default function ProductCard({ product }) {
         {isSurplus && (
           <p
             className={`mt-2 flex items-start gap-1.5 text-xs font-medium leading-relaxed ${
-              expressOpen && stock > 0 ? 'text-sage' : 'text-amber-800'
+              expressOpen && availableStock > 0 ? 'text-sage' : 'text-amber-800'
             }`}
           >
             <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {expressOpen
-              ? stock > 0
-                ? `Vente express 07 h–15 h · livraison aujourd'hui · ${stock} unité(s) restante(s).`
+              ? availableStock > 0
+                ? `Vente express 07 h–15 h · livraison aujourd'hui · ${availableStock} unité(s) restante(s).`
                 : 'Stock épuisé : plus d’invendus disponibles aujourd’hui.'
               : 'La vente express des surplus est ouverte de 07 h 00 à 15 h 00.'}
           </p>
@@ -148,10 +157,19 @@ export default function ProductCard({ product }) {
               {formatPrice(product.price)}
             </span>
           </div>
-          {canBuy ? (
+          {isClient ? (
             <motion.button
               type="button"
-              onClick={() => addItem(product)}
+              onClick={() => {
+                const currentQuantity =
+                  items.find((item) => item.productId === String(product._id))
+                    ?.quantity || 0;
+                const remaining = isSurplus
+                  ? Math.max(0, stock - currentQuantity)
+                  : 99;
+                if (remaining < 1) return;
+                addItem(product, Math.min(1, remaining));
+              }}
               disabled={!canAdd}
               whileHover={canAdd ? { y: -2 } : undefined}
               whileTap={canAdd ? { scale: 0.97 } : undefined}
@@ -160,6 +178,13 @@ export default function ProductCard({ product }) {
               <Plus className="h-3.5 w-3.5" />
               {buttonLabel}
             </motion.button>
+          ) : isGuest ? (
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 rounded-full border border-crust px-3.5 py-2 text-xs font-semibold text-crust-dark transition-colors hover:bg-crust-soft"
+            >
+              Se connecter
+            </Link>
           ) : (
             <span className="rounded-full border border-stone-200 bg-cream px-3 py-1.5 text-[11px] font-semibold text-stone-500">
               Lecture seule

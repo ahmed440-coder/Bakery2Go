@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CircleAlert, Clock, LoaderCircle, Wheat } from 'lucide-react';
+import { CircleAlert, Clock, LoaderCircle, RefreshCw, Wheat } from 'lucide-react';
 import api from '../api/axios';
 import ProductCard from './ProductCard';
 import { CATEGORIES, isExpressWindowOpen } from '../lib/constants';
@@ -12,6 +12,7 @@ export default function CatalogSection({ preview = false }) {
   const [category, setCategory] = useState('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState('');
   const { now } = useClock();
   const expressOpen = isExpressWindowOpen(now);
@@ -44,7 +45,17 @@ export default function CatalogSection({ preview = false }) {
     return () => {
       active = false;
     };
-  }, [category]);
+  }, [category, refreshKey]);
+
+  useEffect(() => {
+    const handleFocus = () => {
+      setRefreshing(true);
+      setRefreshKey((k) => k + 1);
+    };
+
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, []);
 
   const visibleProducts = preview ? products.slice(0, 6) : products;
 
@@ -55,36 +66,54 @@ export default function CatalogSection({ preview = false }) {
     setError('');
   };
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    setError('');
+    setRefreshKey((k) => k + 1);
+  };
+
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2">
-        {CATEGORIES.map((cat) => {
-          const active = category === cat.value;
-          return (
-            <motion.button
-              key={cat.value}
-              type="button"
-              onClick={() => handleCategory(cat.value)}
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.97 }}
-              aria-pressed={active}
-              className={`relative rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                active
-                  ? 'text-cream'
-                  : 'border border-stone-200 bg-white/70 text-stone-600 hover:border-crust/40 hover:text-crust-dark'
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId="catalog-tab-pill"
-                  className="absolute inset-0 rounded-full bg-espresso"
-                  transition={spring}
-                />
-              )}
-              <span className="relative z-10">{cat.label}</span>
-            </motion.button>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {CATEGORIES.map((cat) => {
+            const active = category === cat.value;
+            return (
+              <motion.button
+                key={cat.value}
+                type="button"
+                onClick={() => handleCategory(cat.value)}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.97 }}
+                aria-pressed={active}
+                className={`relative rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? 'text-cream'
+                    : 'border border-stone-200 bg-white/70 text-stone-600 hover:border-crust/40 hover:text-crust-dark'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="catalog-tab-pill"
+                    className="absolute inset-0 rounded-full bg-espresso"
+                    transition={spring}
+                  />
+                )}
+                <span className="relative z-10">{cat.label}</span>
+              </motion.button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white/70 px-3.5 py-2 text-xs font-semibold text-stone-600 transition hover:border-crust hover:text-crust-dark"
+          aria-label="Rafraîchir le catalogue"
+          title="Rafraîchir le catalogue"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          Rafraîchir
+        </button>
       </div>
 
       {category === 'surplus' && (

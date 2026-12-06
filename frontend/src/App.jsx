@@ -52,7 +52,7 @@ function AppLayout() {
           <Route
             path="/cart"
             element={
-              <ProtectedRoute roles={['client']} allowGuest>
+              <ProtectedRoute roles={['client']}>
                 <CartPage />
               </ProtectedRoute>
             }

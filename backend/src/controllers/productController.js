@@ -22,11 +22,12 @@ export const getProducts = async (req, res) => {
     // Les invendus ne sont visibles qu'une fois publiés (stock > 0). Hors
     // publication, ils restent gérés depuis l'espace boulanger.
     if (category === SURPLUS_CATEGORY) {
+      filter.isAvailable = true;
       filter.stock = { $gt: 0 };
     } else if (!category || category === 'all') {
       filter.$or = [
         { category: { $ne: SURPLUS_CATEGORY } },
-        { stock: { $gt: 0 } },
+        { category: SURPLUS_CATEGORY, isAvailable: true, stock: { $gt: 0 } },
       ];
     }
 
@@ -108,6 +109,10 @@ export const updateSurplusStock = async (req, res) => {
     }
 
     product.stock = stock;
+    // Un surplus publié doit être commandable (le stock et la fenêtre font foi).
+    if (stock > 0) {
+      product.isAvailable = true;
+    }
     await product.save();
 
     res.json({
