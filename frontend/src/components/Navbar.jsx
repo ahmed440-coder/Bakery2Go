@@ -71,6 +71,7 @@ export default function Navbar() {
   const howActive = pathname === '/' && hash === '#comment-ca-marche';
   const cartActive = pathname === '/cart';
   const subscriptionsActive = pathname === '/subscriptions';
+  const ordersActive = pathname === '/orders';
   const productionActive = pathname === '/production';
   const adminActive = pathname === '/admin';
   const isClient = user?.role === 'client';
@@ -90,7 +91,7 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav className="hidden items-center gap-5 md:flex lg:gap-8">
           <NavItem to="/" label="Accueil" active={homeActive} />
           <NavItem to="/catalog" label="Catalogue" active={catalogActive} />
           {isClient && (
@@ -100,6 +101,13 @@ export default function Navbar() {
               active={subscriptionsActive}
             />
           )}
+          {isClient && (
+            <NavItem
+              to="/orders"
+              label="Mes commandes"
+              active={ordersActive}
+            />
+          )}
           {isBaker && (
             <NavItem
               to="/production"
@@ -107,11 +115,25 @@ export default function Navbar() {
               active={productionActive}
             />
           )}
+          {isBaker && (
+            <NavItem
+              to="/orders"
+              label="Commandes"
+              active={ordersActive}
+            />
+          )}
           {isAdmin && (
             <NavItem
               to="/admin"
               label="Administration"
               active={adminActive}
+            />
+          )}
+          {isAdmin && (
+            <NavItem
+              to="/orders"
+              label="Commandes"
+              active={ordersActive}
             />
           )}
           <NavItem
@@ -240,6 +262,15 @@ export default function Navbar() {
                     mobile
                   />
                 )}
+                {isClient && (
+                  <NavItem
+                    to="/orders"
+                    label="Mes commandes"
+                    active={ordersActive}
+                    onClick={closeMenu}
+                    mobile
+                  />
+                )}
                 {isBaker && (
                   <NavItem
                     to="/production"
@@ -249,11 +280,29 @@ export default function Navbar() {
                     mobile
                   />
                 )}
+                {isBaker && (
+                  <NavItem
+                    to="/orders"
+                    label="Commandes"
+                    active={ordersActive}
+                    onClick={closeMenu}
+                    mobile
+                  />
+                )}
                 {isAdmin && (
                   <NavItem
                     to="/admin"
                     label="Administration"
                     active={adminActive}
+                    onClick={closeMenu}
+                    mobile
+                  />
+                )}
+                {isAdmin && (
+                  <NavItem
+                    to="/orders"
+                    label="Commandes"
+                    active={ordersActive}
                     onClick={closeMenu}
                     mobile
                   />

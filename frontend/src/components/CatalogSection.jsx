@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CircleAlert, LoaderCircle, Wheat } from 'lucide-react';
+import { CircleAlert, Clock, LoaderCircle, Wheat } from 'lucide-react';
 import api from '../api/axios';
 import ProductCard from './ProductCard';
-import { CATEGORIES } from '../lib/constants';
+import { CATEGORIES, isExpressWindowOpen } from '../lib/constants';
 import { EASE, spring } from '../lib/motion';
+import { useClock } from '../context/ClockContext';
 
 export default function CatalogSection({ preview = false }) {
   const [products, setProducts] = useState([]);
@@ -12,6 +13,8 @@ export default function CatalogSection({ preview = false }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const { now } = useClock();
+  const expressOpen = isExpressWindowOpen(now);
 
   useEffect(() => {
     let active = true;
@@ -84,6 +87,32 @@ export default function CatalogSection({ preview = false }) {
         })}
       </div>
 
+      {category === 'surplus' && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={`mt-4 flex items-start gap-3 rounded-2xl border px-5 py-4 text-sm ${
+            expressOpen
+              ? 'border-emerald-200 bg-sage-soft/70 text-sage'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="font-semibold">
+              {expressOpen
+                ? 'Vente express ouverte jusqu’à 15 h 00'
+                : 'Vente express fermée'}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed">
+              {expressOpen
+                ? 'Les invendus publiés par le boulanger sont livrés le jour même. Le stock est décrémenté à chaque commande.'
+                : 'Les invendus sont publiés et commandés uniquement entre 07 h 00 et 15 h 00. Vous pouvez toujours passer une précommande classique.'}
+            </p>
+          </div>
+        </motion.div>
+      )}
+
       <AnimatePresence>
         {refreshing && (
           <motion.div
@@ -139,11 +168,14 @@ export default function CatalogSection({ preview = false }) {
           >
             <Wheat className="mx-auto h-8 w-8 text-crust" />
             <p className="mt-3 font-display text-xl font-semibold text-espresso">
-              Le four est encore vide…
+              {category === 'surplus'
+                ? 'Pas d’invendus publiés'
+                : 'Le four est encore vide…'}
             </p>
             <p className="mt-1 text-sm text-stone-500">
-              Aucun produit dans cette catégorie pour le moment. Revenez un peu plus
-              tard, la prochaine fournée arrive.
+              {category === 'surplus'
+                ? 'Aucun invendu publié pour le moment. Le boulanger publie les surplus entre 07 h 00 et 15 h 00.'
+                : 'Aucun produit dans cette catégorie pour le moment. Revenez un peu plus tard, la prochaine fournée arrive.'}
             </p>
           </motion.div>
         ) : (

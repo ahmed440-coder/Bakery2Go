@@ -48,7 +48,7 @@ const seedData = async () => {
       { name: 'Croissant Pur Beurre', description: 'Feuilletage doré au beurre frais.', price: 1.8, category: 'viennoiserie', isAvailable: true },
       { name: 'Pain au Chocolat', description: 'Deux barres de chocolat noir fondant.', price: 2.0, category: 'viennoiserie', isAvailable: true },
       { name: 'Éclair au Café', description: 'Pâte à choux garnie de crème pâtissière au café.', price: 3.5, category: 'patisserie', isAvailable: true },
-      { name: 'Panier Anti-Gaspi Matin', description: 'Assortiment surprise de viennoiseries de la veille (-50%).', price: 4.5, category: 'surplus', isAvailable: true },
+      { name: 'Panier Anti-Gaspi Matin', description: 'Assortiment surprise de viennoiseries de la veille (-50%).', price: 4.5, category: 'surplus', isAvailable: true, stock: 0 },
     ]);
 
     console.log('Seed completed successfully!');

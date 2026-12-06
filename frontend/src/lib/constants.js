@@ -65,6 +65,27 @@ export const ORDER_STATUS_STYLES = {
   annulee: 'bg-red-50 text-red-700 ring-red-200',
 };
 
+export const ORDER_SOURCE_LABELS = {
+  precommande: 'Précommande',
+  abonnement: 'Abonnement',
+  express: 'Express',
+};
+
+export const ORDER_SOURCE_STYLES = {
+  precommande: 'bg-parchment text-crust-dark ring-crust-soft',
+  abonnement: 'bg-sky-50 text-sky-800 ring-sky-200',
+  express: 'bg-orange-50 text-orange-800 ring-orange-200',
+};
+
+// Étapes visibles par le client pour suivre l'avancement d'une commande.
+export const ORDER_PROGRESS_STEPS = [
+  'en_attente',
+  'verrouillee',
+  'en_preparation',
+  'prete',
+  'livree',
+];
+
 export const SUBSCRIPTION_STATUS_LABELS = {
   active: 'Actif',
   en_pause: 'En pause',
@@ -110,4 +131,26 @@ export const toLocalDateKey = (value = new Date()) => {
   }, {});
 
   return `${values.year}-${values.month}-${values.day}`;
+};
+
+// Heure dans le fuseau de la boulangerie, à partir de l'horloge unifiée.
+export const getZonedHour = (value = new Date()) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 0;
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_TIME_ZONE,
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+
+  const hour = parts.find((part) => part.type === 'hour')?.value;
+  return Number(hour);
+};
+
+// Fenêtre de vente express des invendus (US8 / CT2) : 07 h 00 -> 15 h 00.
+// Le serveur reste l'autorité ; ceci ne sert qu'à l'affichage.
+export const isExpressWindowOpen = (value = new Date()) => {
+  const hour = getZonedHour(value);
+  return hour >= 7 && hour < 15;
 };

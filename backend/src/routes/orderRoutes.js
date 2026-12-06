@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   cancelMyOrder,
+  createExpressOrder,
   createOrder,
   getDeliveryInfoHandler,
   getMyOrder,
@@ -20,6 +21,7 @@ router.get(
   getDeliveryInfoHandler
 );
 router.post('/', protect, authorizeRoles('client'), createOrder);
+router.post('/express', protect, authorizeRoles('client'), createExpressOrder);
 router.get('/mine', protect, authorizeRoles('client'), getMyOrders);
 router.patch('/:id/cancel', protect, authorizeRoles('client'), cancelMyOrder);
 

@@ -29,6 +29,13 @@ const productSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // Quantité d'invendus disponible à la vente express (US7 / US8).
+    // Seuls les produits de catégorie `surplus` sont publiés en express.
+    stock: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   { timestamps: true }
 );

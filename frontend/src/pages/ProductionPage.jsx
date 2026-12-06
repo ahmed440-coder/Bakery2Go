@@ -8,6 +8,7 @@ import {
   Clock,
   LoaderCircle,
   Moon,
+  Recycle,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import api from '../api/axios';
 import { useClock } from '../context/ClockContext';
-import { formatDateLong, toLocalDateKey } from '../lib/constants';
+import { formatDateLong, isExpressWindowOpen, toLocalDateKey } from '../lib/constants';
 import { EASE, fadeUp, stagger } from '../lib/motion';
 
 const toLocalDateTimeInput = (value) => {
@@ -45,6 +46,7 @@ export default function ProductionPage() {
     ready: clockReady,
     refresh: refreshClock,
   } = useClock();
+  const surplusOpen = isExpressWindowOpen(clockNow);
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [sheet, setSheet] = useState(null);
   const [history, setHistory] = useState([]);
@@ -55,6 +57,13 @@ export default function ProductionPage() {
   const [clockInput, setClockInput] = useState('');
   const [clockSaving, setClockSaving] = useState(false);
   const [clockError, setClockError] = useState('');
+  const [surplusProducts, setSurplusProducts] = useState([]);
+  const [surplusWindow, setSurplusWindow] = useState(null);
+  const [surplusLoading, setSurplusLoading] = useState(true);
+  const [surplusSavingId, setSurplusSavingId] = useState('');
+  const [surplusError, setSurplusError] = useState('');
+  const [surplusSuccess, setSurplusSuccess] = useState('');
+  const [stockDrafts, setStockDrafts] = useState({});
   const dateTouched = useRef(false);
   const clockInputTouched = useRef(false);
 
@@ -85,6 +94,30 @@ export default function ProductionPage() {
       setHistory(res.data.sheets || []);
     } catch {
       setHistory([]);
+    }
+  }, []);
+
+  const refreshSurplus = useCallback(async () => {
+    try {
+      const res = await api.get('/products/surplus/manage');
+      const products = res.data.products || [];
+      setSurplusProducts(products);
+      setSurplusWindow(res.data.window || null);
+      setStockDrafts(
+        Object.fromEntries(
+          products.map((product) => [
+            product._id,
+            String(product.stock ?? 0),
+          ])
+        )
+      );
+    } catch (err) {
+      setSurplusError(
+        err.response?.data?.message ||
+          'Impossible de charger la gestion des surplus.'
+      );
+    } finally {
+      setSurplusLoading(false);
     }
   }, []);
 
@@ -140,6 +173,42 @@ export default function ProductionPage() {
       })
       .catch(() => {
         if (active) setHistory([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    api
+      .get('/products/surplus/manage')
+      .then((res) => {
+        if (!active) return;
+        const products = res.data.products || [];
+        setSurplusProducts(products);
+        setSurplusWindow(res.data.window || null);
+        setStockDrafts(
+          Object.fromEntries(
+            products.map((product) => [
+              product._id,
+              String(product.stock ?? 0),
+            ])
+          )
+        );
+      })
+      .catch((err) => {
+        if (active) {
+          setSurplusError(
+            err.response?.data?.message ||
+              'Impossible de charger la gestion des surplus.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setSurplusLoading(false);
       });
 
     return () => {
@@ -221,6 +290,27 @@ export default function ProductionPage() {
       );
     } finally {
       setClockSaving(false);
+    }
+  };
+
+  const publishSurplus = async (product) => {
+    setSurplusSavingId(product._id);
+    setSurplusError('');
+    setSurplusSuccess('');
+
+    try {
+      const res = await api.patch(`/products/${product._id}/surplus`, {
+        stock: Number(stockDrafts[product._id]),
+      });
+      setSurplusSuccess(res.data.message);
+      await refreshSurplus();
+    } catch (err) {
+      setSurplusError(
+        err.response?.data?.message ||
+          'Impossible de publier ce surplus.'
+      );
+    } finally {
+      setSurplusSavingId('');
     }
   };
 
@@ -592,6 +682,109 @@ export default function ProductionPage() {
           </div>
         </aside>
       </div>
+
+      <section className="mt-8 rounded-2xl border border-stone-200/80 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-espresso">
+              <Recycle className="h-4 w-4 text-crust" />
+              Publication des surplus
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-stone-600">
+              {surplusWindow?.message ||
+                'Saisissez les quantités d’invendus disponibles entre 07 h 00 et 15 h 00. La publication est bloquée hors de cette plage.'}
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${
+              surplusOpen
+                ? 'bg-sage-soft text-sage ring-emerald-200'
+                : 'bg-amber-50 text-amber-800 ring-amber-200'
+            }`}
+          >
+            {surplusOpen ? 'Fenêtre ouverte' : 'Fenêtre fermée'}
+          </span>
+        </div>
+
+        {(surplusError || surplusSuccess) && (
+          <div className="mt-3 space-y-2">
+            {surplusSuccess && (
+              <p className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-sage-soft/70 px-4 py-3 text-sm font-medium text-sage">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                {surplusSuccess}
+              </p>
+            )}
+            {surplusError && (
+              <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                {surplusError}
+              </p>
+            )}
+          </div>
+        )}
+
+        {surplusLoading ? (
+          <div className="mt-4 flex items-center gap-2 text-sm text-stone-500">
+            <LoaderCircle className="h-4 w-4 animate-spin text-crust" />
+            Chargement des surplus…
+          </div>
+        ) : surplusProducts.length === 0 ? (
+          <p className="mt-4 text-sm text-stone-500">
+            Aucun produit Anti-Gaspi dans le catalogue. Ajoutez-en un pour
+            publier des invendus.
+          </p>
+        ) : (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {surplusProducts.map((product) => (
+              <div
+                key={product._id}
+                className="rounded-xl border border-stone-200 bg-cream/60 p-4"
+              >
+                <p className="font-semibold text-espresso">{product.name}</p>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Stock actuel :{' '}
+                  <strong className="text-espresso">
+                    {product.stock ?? 0}
+                  </strong>{' '}
+                  unité(s)
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    max="999"
+                    value={stockDrafts[product._id] ?? ''}
+                    onChange={(event) =>
+                      setStockDrafts((current) => ({
+                        ...current,
+                        [product._id]: event.target.value,
+                      }))
+                    }
+                    disabled={!surplusOpen}
+                    className="w-24 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-espresso outline-none focus:border-crust focus:ring-2 focus:ring-crust/20 disabled:bg-stone-100 disabled:text-stone-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => publishSurplus(product)}
+                    disabled={
+                      !surplusOpen ||
+                      surplusSavingId === product._id
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-crust px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-crust-dark disabled:cursor-not-allowed disabled:bg-stone-300"
+                  >
+                    {surplusSavingId === product._id ? (
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Recycle className="h-3.5 w-3.5" />
+                    )}
+                    Publier
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </main>
   );
 }

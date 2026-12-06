@@ -3,9 +3,17 @@ import { getNow } from '../services/clockService.js';
 import { getDeliveryDate, getDeliveryInfo } from '../services/cutoffService.js';
 import { endOfDay, formatDateFr, parseDateKey } from '../services/dateUtils.js';
 import {
+  assertExpressWindowOpen,
+  getExpressDeliveryDate,
+  getExpressWindowInfo,
+} from '../services/expressService.js';
+import {
+  buildExpressItems,
   buildOrderItems,
   computeOrderTotals,
   getActiveZone,
+  reserveExpressStock,
+  restoreStock,
 } from '../services/orderService.js';
 
 const ORDER_STATUSES = [
@@ -16,6 +24,26 @@ const ORDER_STATUSES = [
   'livree',
   'annulee',
 ];
+
+const ORDER_STATUS_LABELS = {
+  en_attente: 'En attente',
+  verrouillee: 'Verrouillée',
+  en_preparation: 'En préparation',
+  prete: 'Prête',
+  livree: 'Livrée',
+  annulee: 'Annulée',
+};
+
+// Cycle de vie (US9) : le boulanger fait avancer la commande étape par étape.
+// Aucun saut d'étape et aucun retour en arrière ne sont autorisés.
+const BAKER_STATUS_TRANSITIONS = {
+  en_attente: ['verrouillee'],
+  verrouillee: ['en_preparation'],
+  en_preparation: ['prete'],
+  prete: ['livree'],
+  livree: [],
+  annulee: [],
+};
 
 const presentOrder = (order) => {
   const value = order.toObject ? order.toObject() : order;
@@ -72,6 +100,62 @@ export const createOrder = async (req, res) => {
   }
 };
 
+// Client : POST /api/orders/express
+// Achat des invendus entre 07 h 00 et 15 h 00, livraison le jour même, avec
+// décrémentation atomique du stock (US8 / BF-C6).
+export const createExpressOrder = async (req, res) => {
+  let reserved = [];
+
+  try {
+    const now = getNow();
+    assertExpressWindowOpen(now);
+
+    const { items, postalCode, address, notes } = req.body;
+    const orderItems = await buildExpressItems(items);
+    const zone = await getActiveZone(postalCode);
+    const totals = computeOrderTotals(orderItems, zone.deliveryFee);
+
+    reserved = await reserveExpressStock(orderItems);
+
+    const deliveryDate = getExpressDeliveryDate(now);
+
+    const order = await Order.create({
+      client: req.user._id,
+      items: orderItems,
+      subtotal: totals.subtotal,
+      deliveryFee: totals.deliveryFee,
+      total: totals.total,
+      postalCode: zone.code,
+      city: zone.city,
+      address: address?.trim() || '',
+      notes: notes?.trim() || '',
+      deliveryDate,
+      status: 'en_attente',
+      source: 'express',
+    });
+
+    res.status(201).json({
+      message: `Commande express enregistrée pour aujourd'hui (${formatDateFr(
+        deliveryDate
+      )}).`,
+      order: presentOrder(order),
+      expressWindow: getExpressWindowInfo(now),
+    });
+  } catch (error) {
+    // Si la commande n'a pas pu être créée après réservation du stock, on
+    // restitue les unités. reserveExpressStock gère déjà son propre rollback.
+    await restoreStock(reserved);
+
+    res.status(error.status || 500).json({
+      message:
+        error.status === 400 || error.status === 403
+          ? error.message
+          : 'Une erreur est survenue lors de la commande express.',
+      error: error.message,
+    });
+  }
+};
+
 // Client : GET /api/orders/mine
 export const getMyOrders = async (req, res) => {
   try {
@@ -116,10 +200,11 @@ export const getMyOrder = async (req, res) => {
 // Boulanger / Admin (lecture) : GET /api/orders
 export const getOrders = async (req, res) => {
   try {
-    const { status, date } = req.query;
+    const { status, date, source } = req.query;
     const filter = {};
 
     if (status) filter.status = status;
+    if (source) filter.source = source;
     if (date) {
       const day = parseDateKey(date);
       if (day) {
@@ -156,20 +241,31 @@ export const cancelMyOrder = async (req, res) => {
     if (order.status !== 'en_attente') {
       return res.status(400).json({
         message:
-          'Cette précommande est déjà verrouillée : elle ne peut plus être annulée.',
+          'Cette commande est déjà verrouillée : elle ne peut plus être annulée.',
       });
     }
 
     order.status = 'annulee';
     await order.save();
 
+    // Une commande express a déjà décrémenté le stock : l'annulation doit le
+    // restituer pour que les invendus redeviennent disponibles.
+    if (order.source === 'express') {
+      await restoreStock(
+        order.items.map((item) => ({
+          product: item.product,
+          quantity: item.quantity,
+        }))
+      );
+    }
+
     res.json({
-      message: 'Précommande annulée.',
+      message: 'Commande annulée.',
       order: presentOrder(order),
     });
   } catch (error) {
     res.status(500).json({
-      message: "Impossible d'annuler cette précommande.",
+      message: "Impossible d'annuler cette commande.",
       error: error.message,
     });
   }
@@ -187,6 +283,23 @@ export const updateOrderStatus = async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) {
       return res.status(404).json({ message: 'Commande introuvable.' });
+    }
+
+    if (order.status === status) {
+      return res.json({
+        message: 'Statut de la commande inchangé.',
+        order: presentOrder(order),
+      });
+    }
+
+    const allowed = BAKER_STATUS_TRANSITIONS[order.status] || [];
+
+    if (!allowed.includes(status)) {
+      return res.status(400).json({
+        message: `Transition non autorisée : « ${
+          ORDER_STATUS_LABELS[order.status] || order.status
+        } » → « ${ORDER_STATUS_LABELS[status] || status} ».`,
+      });
     }
 
     order.status = status;

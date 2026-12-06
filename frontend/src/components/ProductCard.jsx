@@ -4,6 +4,7 @@ import {
   CakeSlice,
   CircleCheck,
   CircleX,
+  Clock,
   Croissant,
   Plus,
   Recycle,
@@ -13,10 +14,12 @@ import {
   CATEGORY_IMAGES,
   CATEGORY_LABELS,
   formatPrice,
+  isExpressWindowOpen,
 } from '../lib/constants';
 import { EASE } from '../lib/motion';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useClock } from '../context/ClockContext';
 
 const CATEGORY_ICONS = {
   pain: Wheat,
@@ -29,11 +32,42 @@ export default function ProductCard({ product }) {
   const [imageFailed, setImageFailed] = useState(false);
   const { user } = useAuth();
   const { addItem } = useCart();
+  const { now } = useClock();
   const canBuy = !user || user.role === 'client';
   const Icon = CATEGORY_ICONS[product.category] || Wheat;
   const categoryLabel = CATEGORY_LABELS[product.category] || product.category;
   const image =
     product.image || CATEGORY_IMAGES[product.category] || CATEGORY_IMAGES.pain;
+
+  const isSurplus = product.category === 'surplus';
+  const stock = Number(product.stock) || 0;
+  const expressOpen = isExpressWindowOpen(now);
+  const surplusOrderable = !isSurplus || (expressOpen && stock > 0);
+  const canAdd = canBuy && product.isAvailable && surplusOrderable;
+
+  const availabilityLabel = isSurplus
+    ? expressOpen
+      ? stock > 0
+        ? `${stock} dispo`
+        : 'Épuisé'
+      : 'Express fermé'
+    : product.isAvailable
+      ? 'Disponible'
+      : 'Épuisé';
+
+  const availabilityOk = isSurplus
+    ? expressOpen && stock > 0
+    : product.isAvailable;
+
+  const buttonLabel = isSurplus
+    ? !expressOpen
+      ? 'Express fermé'
+      : stock > 0
+        ? 'Ajouter'
+        : 'Épuisé'
+    : product.isAvailable
+      ? 'Ajouter'
+      : 'Épuisé';
 
   return (
     <motion.article
@@ -68,17 +102,17 @@ export default function ProductCard({ product }) {
 
         <span
           className={`absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm backdrop-blur ${
-            product.isAvailable
+            availabilityOk
               ? 'bg-sage-soft/95 text-sage'
               : 'bg-white/90 text-stone-500'
           }`}
         >
-          {product.isAvailable ? (
+          {availabilityOk ? (
             <CircleCheck className="h-3.5 w-3.5" />
           ) : (
             <CircleX className="h-3.5 w-3.5" />
           )}
-          {product.isAvailable ? 'Disponible' : 'Épuisé'}
+          {availabilityLabel}
         </span>
       </div>
 
@@ -89,6 +123,21 @@ export default function ProductCard({ product }) {
         <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-stone-500">
           {product.description || 'Une recette de saison préparée à la main.'}
         </p>
+
+        {isSurplus && (
+          <p
+            className={`mt-2 flex items-start gap-1.5 text-xs font-medium leading-relaxed ${
+              expressOpen && stock > 0 ? 'text-sage' : 'text-amber-800'
+            }`}
+          >
+            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {expressOpen
+              ? stock > 0
+                ? `Vente express 07 h–15 h · livraison aujourd'hui · ${stock} unité(s) restante(s).`
+                : 'Stock épuisé : plus d’invendus disponibles aujourd’hui.'
+              : 'La vente express des surplus est ouverte de 07 h 00 à 15 h 00.'}
+          </p>
+        )}
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <div>
@@ -103,13 +152,13 @@ export default function ProductCard({ product }) {
             <motion.button
               type="button"
               onClick={() => addItem(product)}
-              disabled={!product.isAvailable}
-              whileHover={product.isAvailable ? { y: -2 } : undefined}
-              whileTap={product.isAvailable ? { scale: 0.97 } : undefined}
+              disabled={!canAdd}
+              whileHover={canAdd ? { y: -2 } : undefined}
+              whileTap={canAdd ? { scale: 0.97 } : undefined}
               className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-3.5 py-2 text-xs font-semibold text-cream transition-colors hover:bg-crust-dark disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500"
             >
               <Plus className="h-3.5 w-3.5" />
-              {product.isAvailable ? 'Ajouter' : 'Épuisé'}
+              {buttonLabel}
             </motion.button>
           ) : (
             <span className="rounded-full border border-stone-200 bg-cream px-3 py-1.5 text-[11px] font-semibold text-stone-500">

@@ -14,22 +14,28 @@ import {
   ShoppingBag,
   Trash2,
   Truck,
+  Zap,
 } from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useClock } from '../context/ClockContext';
 import {
   CATEGORY_IMAGES,
+  ORDER_SOURCE_LABELS,
+  ORDER_SOURCE_STYLES,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_STYLES,
   formatDateLong,
   formatPrice,
+  isExpressWindowOpen,
 } from '../lib/constants';
 import { EASE, fadeUp, stagger } from '../lib/motion';
 
 export default function CartPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { now } = useClock();
   const {
     items,
     totalItems,
@@ -103,8 +109,17 @@ export default function CartPage() {
       : '');
   const deliveryFee = activeZone?.deliveryFee || 0;
   const total = subtotal + deliveryFee;
+  const expressOpen = isExpressWindowOpen(now);
+  const surplusItems = items.filter((item) => item.category === 'surplus');
+  const regularItems = items.filter((item) => item.category !== 'surplus');
+  const expressMode = surplusItems.length > 0 && regularItems.length === 0;
+  const mixedMode = surplusItems.length > 0 && regularItems.length > 0;
   const canSubmit =
-    items.length > 0 && Boolean(activeZone) && !submitting && Boolean(deliveryInfo);
+    items.length > 0 &&
+    Boolean(activeZone) &&
+    !submitting &&
+    !mixedMode &&
+    (expressMode ? expressOpen : Boolean(deliveryInfo));
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -120,10 +135,25 @@ export default function CartPage() {
       return;
     }
 
+    if (mixedMode) {
+      setError(
+        'Les invendus express doivent être commandés séparément des précommandes. Retirez l’une des deux catégories du panier.'
+      );
+      return;
+    }
+
+    if (expressMode && !expressOpen) {
+      setError(
+        'La vente express est fermée : elle est ouverte uniquement entre 07 h 00 et 15 h 00.'
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const res = await api.post('/orders', {
+      const endpoint = expressMode ? '/orders/express' : '/orders';
+      const res = await api.post(endpoint, {
         items: items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
@@ -134,7 +164,9 @@ export default function CartPage() {
       });
 
       setConfirmation(res.data);
-      setDeliveryInfo(res.data.deliveryInfo);
+      if (res.data.deliveryInfo) {
+        setDeliveryInfo(res.data.deliveryInfo);
+      }
       clearCart();
       setNotes('');
 
@@ -143,7 +175,9 @@ export default function CartPage() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          'Impossible de valider la précommande. Réessayez.'
+          (expressMode
+            ? 'Impossible de valider la commande express. Réessayez.'
+            : 'Impossible de valider la précommande. Réessayez.')
       );
     } finally {
       setSubmitting(false);
@@ -175,10 +209,27 @@ export default function CartPage() {
           variants={fadeUp}
           className="mt-3 text-sm leading-relaxed text-stone-600 sm:text-base"
         >
-          Validez votre panier entre{' '}
-          <strong className="font-semibold text-espresso">07 h 00</strong> et
-          minuit. Le serveur calcule la date de livraison et le total selon
-          l’horloge de la boulangerie et la coupure nocturne.
+          {expressMode ? (
+            <>
+              Vos invendus du jour sont livrés en express entre{' '}
+              <strong className="font-semibold text-espresso">07 h 00</strong>{' '}
+              et{' '}
+              <strong className="font-semibold text-espresso">15 h 00</strong>.
+              Le stock est vérifié et décrémenté côté serveur.
+            </>
+          ) : mixedMode ? (
+            <>
+              Votre panier mélange des précommandes et des invendus express.
+              Retirez l’une des deux catégories pour continuer.
+            </>
+          ) : (
+            <>
+              Validez votre panier entre{' '}
+              <strong className="font-semibold text-espresso">07 h 00</strong>{' '}
+              et minuit. Le serveur calcule la date de livraison et le total
+              selon l’horloge de la boulangerie et la coupure nocturne.
+            </>
+          )}
         </motion.p>
       </motion.div>
 
@@ -193,7 +244,9 @@ export default function CartPage() {
             <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-sage" />
             <div>
               <p className="font-display text-lg font-semibold text-espresso">
-                Précommande confirmée
+                {confirmation.order?.source === 'express'
+                  ? 'Commande express confirmée'
+                  : 'Précommande confirmée'}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-stone-700">
                 {confirmation.message} Total :{' '}
@@ -309,9 +362,17 @@ export default function CartPage() {
 
           {user && orders.length > 0 && (
             <div className="mt-10">
-              <h2 className="font-display text-2xl font-semibold text-espresso">
-                Mes précommandes
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-semibold text-espresso">
+                  Mes commandes
+                </h2>
+                <Link
+                  to="/orders"
+                  className="text-sm font-semibold text-crust-dark transition hover:text-espresso"
+                >
+                  Voir toutes mes commandes
+                </Link>
+              </div>
               <div className="mt-4 space-y-3">
                 {orders.slice(0, 6).map((order) => (
                   <div
@@ -321,9 +382,19 @@ export default function CartPage() {
                     <div className="flex items-center gap-3">
                       <CalendarDays className="h-4 w-4 shrink-0 text-crust" />
                       <div>
-                        <p className="text-sm font-semibold text-espresso">
-                          {formatDateLong(order.deliveryDate)}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-espresso">
+                            {formatDateLong(order.deliveryDate)}
+                          </p>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${
+                              ORDER_SOURCE_STYLES[order.source] ||
+                              'bg-stone-100 text-stone-600 ring-stone-200'
+                            }`}
+                          >
+                            {ORDER_SOURCE_LABELS[order.source] || order.source}
+                          </span>
+                        </div>
                         <p className="text-xs text-stone-500">
                           {order.items.length} produit(s) ·{' '}
                           {order.items.reduce(
@@ -363,7 +434,45 @@ export default function CartPage() {
               Récapitulatif
             </h2>
 
-            {deliveryInfo && (
+            {mixedMode && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm leading-relaxed text-amber-900">
+                <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                Séparez les invendus express des précommandes pour valider votre
+                panier.
+              </div>
+            )}
+
+            {expressMode && (
+              <div
+                className={`mt-4 rounded-xl border p-3.5 ${
+                  expressOpen
+                    ? 'border-emerald-200 bg-sage-soft/70'
+                    : 'border-amber-200 bg-amber-50'
+                }`}
+              >
+                <div
+                  className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] ${
+                    expressOpen ? 'text-sage' : 'text-amber-900'
+                  }`}
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Vente express
+                </div>
+                <p
+                  className={`mt-1.5 text-sm leading-relaxed ${
+                    expressOpen ? 'text-stone-700' : 'text-amber-900'
+                  }`}
+                >
+                  {expressOpen
+                    ? `Ouverte jusqu’à 15 h 00. Livraison aujourd’hui (${formatDateLong(
+                        now
+                      )}).`
+                    : 'Fermée : la vente express est ouverte de 07 h 00 à 15 h 00.'}
+                </p>
+              </div>
+            )}
+
+            {!expressMode && deliveryInfo && (
               <div className="mt-4 rounded-xl border border-crust-soft bg-parchment/70 p-3.5">
                 <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-crust-dark">
                   <Clock className="h-3.5 w-3.5" />
@@ -476,7 +585,12 @@ export default function CartPage() {
 
             <button
               type="submit"
-              disabled={items.length === 0 || (Boolean(user) && !canSubmit)}
+              disabled={
+                items.length === 0 ||
+                mixedMode ||
+                (expressMode && !expressOpen) ||
+                (Boolean(user) && !canSubmit)
+              }
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-crust px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-amber-900/20 transition hover:bg-crust-dark disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600"
             >
               {submitting ? (
@@ -485,14 +599,26 @@ export default function CartPage() {
                   Validation…
                 </>
               ) : user ? (
-                'Valider ma précommande'
+                expressMode ? (
+                  expressOpen ? (
+                    'Commander en express'
+                  ) : (
+                    'Express fermé (07 h–15 h)'
+                  )
+                ) : (
+                  'Valider ma précommande'
+                )
+              ) : expressMode && !expressOpen ? (
+                'Express fermé (07 h–15 h)'
               ) : (
                 'Se connecter pour commander'
               )}
             </button>
 
             <p className="mt-3 text-center text-[11px] leading-relaxed text-stone-500">
-              La date de livraison et les montants sont vérifiés côté serveur.
+              {expressMode
+                ? 'Le stock express est vérifié et décrémenté côté serveur.'
+                : 'La date de livraison et les montants sont vérifiés côté serveur.'}
             </p>
           </form>
         </aside>

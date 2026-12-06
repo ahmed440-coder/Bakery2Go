@@ -17,6 +17,7 @@ import CatalogPage from './pages/CatalogPage';
 import CartPage from './pages/CartPage';
 import SubscriptionsPage from './pages/SubscriptionsPage';
 import ProductionPage from './pages/ProductionPage';
+import OrdersPage from './pages/OrdersPage';
 import AdminDashboard from './pages/AdminDashboard';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -61,6 +62,14 @@ function AppLayout() {
             element={
               <ProtectedRoute roles={['client']}>
                 <SubscriptionsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders"
+            element={
+              <ProtectedRoute roles={['client', 'boulanger', 'admin']}>
+                <OrdersPage />
               </ProtectedRoute>
             }
           />
